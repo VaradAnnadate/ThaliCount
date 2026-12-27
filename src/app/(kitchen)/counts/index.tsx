@@ -1,23 +1,25 @@
-import React, { useCallback, useState } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
-import { AppIcon } from '@/components/AppIcon';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateViews';
-import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import {
+  Card,
+  Donut,
+  PillButton,
+  SegmentedControl,
+  SemiGauge,
+  StatTile,
+  type DonutSegment,
+  type SegmentItem,
+} from '@/components/ui';
+import { Colors, Fonts, Radius, Spacing, Typography } from '@/constants/theme';
 import {
   formatLockLabel,
   formatShortDate,
   getFinalTodayFromOpenDates,
-  getRelativeDayTag,
   getWeekdayLong,
+  getWeekdayShort,
 } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 import type { DaySummary } from '@/lib/types';
@@ -41,6 +43,7 @@ function normalizeSummary(raw: unknown): DaySummary {
 
 export default function CountsScreen() {
   const [cards, setCards] = useState<CountCardItem[]>([]);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +94,10 @@ export default function CountsScreen() {
         );
 
         setCards(results);
+        setSelectedDate((prev) => {
+          if (prev && results.some((r) => r.date === prev)) return prev;
+          return results[0]?.date ?? null;
+        });
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to load meal counts.');
       } finally {
@@ -103,6 +110,22 @@ export default function CountsScreen() {
 
   useRefetchOnFocusAndForeground(() => loadCounts(false));
 
+  const daySegments: SegmentItem<string>[] = useMemo(
+    () =>
+      cards.map((c) => ({
+        id: c.date,
+        label: c.isFinal
+          ? `Final · ${getWeekdayShort(c.date)}`
+          : `${getWeekdayShort(c.date)} ${formatShortDate(c.date).split(' ')[0]}`,
+      })),
+    [cards]
+  );
+
+  const active = useMemo(
+    () => cards.find((c) => c.date === selectedDate) ?? cards[0] ?? null,
+    [cards, selectedDate]
+  );
+
   if (loading && cards.length === 0) {
     return <LoadingView label="Loading kitchen counts..." />;
   }
@@ -111,7 +134,7 @@ export default function CountsScreen() {
     return <ErrorView message={error} onRetry={() => void loadCounts(false)} />;
   }
 
-  if (cards.length === 0) {
+  if (!active) {
     return (
       <EmptyView
         icon="analytics"
@@ -122,114 +145,139 @@ export default function CountsScreen() {
     );
   }
 
+  const { summary, isFinal, date } = active;
+  const totalStaff = summary.coming + summary.not_coming + summary.no_reply;
+  const repliedCount = summary.coming + summary.not_coming;
+
+  const donutSegments: DonutSegment[] = [
+    { id: 'coming', label: 'Coming', value: summary.coming, color: Colors.coming },
+    { id: 'not_coming', label: 'Not coming', value: summary.not_coming, color: Colors.notComing },
+    { id: 'no_reply', label: 'No reply', value: summary.no_reply, color: Colors.noReply },
+  ];
+
+  const openNamesList = () => {
+    router.push({
+      pathname: '/(kitchen)/counts/[date]',
+      params: { date },
+    });
+  };
+
   return (
     <ScrollView
       style={styles.container}
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
           onRefresh={() => void loadCounts(true)}
-          colors={[Colors.primary]}
-          tintColor={Colors.primary}
+          colors={[Colors.ink]}
+          tintColor={Colors.ink}
         />
       }>
-      <Text style={styles.subtitle}>
-        Tap a day to see names grouped by Coming, Not coming, and No reply.
+      {cards.length > 1 ? (
+        <SegmentedControl
+          items={daySegments}
+          value={date}
+          onChange={setSelectedDate}
+          accessibilityLabel="Select meal date"
+        />
+      ) : null}
+
+      <View style={styles.metaRow}>
+        <Text style={styles.dayHeading}>
+          {getWeekdayLong(date)}, {formatShortDate(date)}
+        </Text>
+        <View style={[styles.statusChip, isFinal ? styles.finalChip : styles.openChip]}>
+          <View
+            style={[
+              styles.chipDot,
+              { backgroundColor: isFinal ? Colors.ink : Colors.coming },
+            ]}
+          />
+          <Text style={styles.statusChipText}>
+            {isFinal ? 'Final' : 'Open'}
+          </Text>
+        </View>
+      </View>
+
+      <Text style={styles.lockHint}>
+        {isFinal ? 'Locked today at 7:00 AM IST' : formatLockLabel(date)}
       </Text>
 
       {error ? (
-        <View style={styles.inlineErrorBanner}>
-          <AppIcon name="error_outline" size={18} color={Colors.notComing} />
-          <Text style={styles.inlineErrorText}>{error}</Text>
-        </View>
+        <Card style={styles.errorCard}>
+          <Text style={styles.errorText}>{error}</Text>
+        </Card>
       ) : null}
 
-      {cards.map(({ date, isFinal, summary }) => {
-        const relativeTag = getRelativeDayTag(date);
-        return (
-          <Pressable
-            key={date}
-            accessibilityRole="button"
-            onPress={() =>
-              router.push({
-                pathname: '/(kitchen)/counts/[date]',
-                params: { date },
-              })
-            }
-            style={({ pressed }) => [
-              styles.card,
-              isFinal && styles.finalCard,
-              pressed && styles.cardPressed,
-            ]}>
-            <View style={styles.cardHeader}>
-              <View style={styles.dateWrap}>
-                <View style={styles.titleRow}>
-                  <Text style={styles.weekday}>{getWeekdayLong(date)}</Text>
-                  {relativeTag ? (
-                    <Text style={styles.relativeTag}>· {relativeTag}</Text>
-                  ) : null}
-                </View>
-                <Text style={styles.dateText}>
-                  {formatShortDate(date)} ·{' '}
-                  {isFinal ? 'Locked at 7:00 AM IST' : formatLockLabel(date)}
-                </Text>
-              </View>
+      {/* Hero black ink tile: Coming count */}
+      <StatTile
+        key={`hero-${date}`}
+        variant="ink"
+        hero
+        title="Coming"
+        dotColor="#5AD1AB"
+        value={summary.coming}
+        subtitle={`out of ${totalStaff} staff · no reply is not counted`}
+        delayIndex={0}
+        footer={
+          <PillButton
+            label="View staff names"
+            variant="surface"
+            rightIcon="chevron_right"
+            onPress={openNamesList}
+            fullWidth
+          />
+        }
+      />
 
-              <View style={[styles.statusChip, isFinal ? styles.finalChip : styles.openChip]}>
-                <AppIcon
-                  name={isFinal ? 'lock' : 'schedule'}
-                  size={14}
-                  color={isFinal ? Colors.text : Colors.primary}
-                />
-                <Text
-                  style={[
-                    styles.statusChipText,
-                    { color: isFinal ? Colors.text : Colors.primary },
-                  ]}>
-                  {isFinal ? 'Final' : 'Open'}
-                </Text>
-              </View>
-            </View>
+      {/* Secondary small tiles */}
+      <View style={styles.tileRow}>
+        <StatTile
+          key={`nc-${date}`}
+          title="Not coming"
+          dotColor={Colors.notComing}
+          value={summary.not_coming}
+          subtitle="Opted out"
+          delayIndex={1}
+          style={styles.halfTile}
+        />
+        <StatTile
+          key={`nr-${date}`}
+          title="No reply"
+          dotColor={Colors.noReply}
+          value={summary.no_reply}
+          subtitle="Pending"
+          delayIndex={2}
+          style={styles.halfTile}
+        />
+      </View>
 
-            <View style={styles.mainCountRow}>
-              <View style={styles.comingBlock}>
-                <Text style={styles.bigCount}>{summary.coming}</Text>
-                <View style={styles.comingLabelRow}>
-                  <AppIcon name="check_circle" size={20} color={Colors.primary} />
-                  <Text style={styles.comingLabel}>Coming</Text>
-                </View>
-              </View>
+      {/* Semi-circle tick gauge on ink card */}
+      <Card variant="ink" delayIndex={3} style={styles.chartCard}>
+        <View style={styles.chartHeader}>
+          <Text style={styles.chartTitleInk}>Replies received</Text>
+          <Text style={styles.chartMetaInk}>
+            {totalStaff > 0 ? `${Math.round((repliedCount / totalStaff) * 100)}%` : '0%'}
+          </Text>
+        </View>
+        <SemiGauge
+          key={`gauge-${date}`}
+          value={repliedCount}
+          total={totalStaff}
+          variant="ink"
+        />
+      </Card>
 
-              <View style={styles.chevronWrap}>
-                <AppIcon name="chevron_right" size={24} color={Colors.secondary} />
-              </View>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.breakdownRow}>
-              <View style={styles.breakdownItem}>
-                <AppIcon name="cancel" size={18} color={Colors.notComing} />
-                <Text style={styles.breakdownCount}>{summary.not_coming}</Text>
-                <Text style={[styles.breakdownLabel, { color: Colors.notComing }]}>
-                  Not coming
-                </Text>
-              </View>
-
-              <View style={styles.breakdownDivider} />
-
-              <View style={styles.breakdownItem}>
-                <AppIcon name="schedule" size={18} color={Colors.noReply} />
-                <Text style={styles.breakdownCount}>{summary.no_reply}</Text>
-                <Text style={[styles.breakdownLabel, { color: Colors.noReply }]}>
-                  No reply
-                </Text>
-              </View>
-            </View>
-          </Pressable>
-        );
-      })}
+      {/* Donut breakdown of the three statuses */}
+      <Card delayIndex={4} style={styles.chartCard}>
+        <View style={styles.chartHeader}>
+          <Text style={styles.chartTitle}>Response split</Text>
+          <Text style={styles.chartMeta}>{totalStaff} staff</Text>
+        </View>
+        <Donut key={`donut-${date}`} segments={donutSegments} />
+      </Card>
     </ScrollView>
   );
 }
@@ -241,144 +289,92 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.gap,
     paddingBottom: Spacing.xl,
   },
-  subtitle: {
-    ...Typography.caption,
-  },
-  inlineErrorBanner: {
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Colors.notComingLight,
-    borderRadius: Radius.md,
-    padding: Spacing.sm + 4,
-    borderWidth: 1,
-    borderColor: Colors.dangerBorder,
-  },
-  inlineErrorText: {
-    flex: 1,
-    fontSize: 14,
-    color: Colors.notComing,
-  },
-  card: {
-    backgroundColor: Colors.card,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: Spacing.md,
-  },
-  finalCard: {
-    borderColor: Colors.primary,
-    borderWidth: 1.5,
-  },
-  cardPressed: {
-    opacity: 0.9,
-  },
-  cardHeader: {
-    flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
     gap: Spacing.sm,
+    marginTop: 2,
   },
-  dateWrap: {
-    flex: 1,
-    gap: 2,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs + 2,
-  },
-  weekday: {
+  dayHeading: {
     ...Typography.day,
-  },
-  relativeTag: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: Colors.secondary,
-  },
-  dateText: {
-    ...Typography.caption,
+    flexShrink: 1,
   },
   statusChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.xs,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: Radius.pill,
   },
   finalChip: {
-    backgroundColor: Colors.background,
+    backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.rim,
   },
   openChip: {
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: Colors.comingBg,
+  },
+  chipDot: {
+    width: 7,
+    height: 7,
+    borderRadius: Radius.pill,
   },
   statusChipText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: Fonts.bold,
+    fontSize: 12.5,
+    color: Colors.ink,
   },
-  mainCountRow: {
+  lockHint: {
+    ...Typography.label,
+    marginTop: -6,
+    marginBottom: 2,
+  },
+  errorCard: {
+    backgroundColor: Colors.notComingBg,
+    borderColor: 'rgba(177, 65, 42, 0.2)',
+  },
+  errorText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 13.5,
+    color: Colors.notComing,
+  },
+  tileRow: {
+    flexDirection: 'row',
+    gap: Spacing.gap,
+  },
+  halfTile: {
+    flex: 1,
+  },
+  chartCard: {
+    gap: Spacing.md,
+  },
+  chartHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  comingBlock: {
-    gap: Spacing.xs,
+  chartTitle: {
+    ...Typography.cardTitle,
   },
-  bigCount: {
-    ...Typography.kitchenCount,
+  chartTitleInk: {
+    ...Typography.cardTitle,
+    color: Colors.onInk,
   },
-  comingLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs + 2,
+  chartMeta: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 12.5,
+    color: Colors.faint,
+    fontVariant: ['tabular-nums'],
   },
-  comingLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.primary,
-  },
-  chevronWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Colors.border,
-  },
-  breakdownRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  breakdownItem: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs + 2,
-  },
-  breakdownDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: Colors.border,
-    marginHorizontal: Spacing.sm,
-  },
-  breakdownCount: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  breakdownLabel: {
-    fontSize: 14,
-    fontWeight: '600',
+  chartMetaInk: {
+    fontFamily: Fonts.bold,
+    fontSize: 13.5,
+    color: Colors.onInkMuted,
+    fontVariant: ['tabular-nums'],
   },
 });

@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,8 +8,19 @@ import {
 } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
-import { Colors, MIN_TOUCH_TARGET, Radius, Spacing, Typography } from '@/constants/theme';
+import { Card, CardHairline, PillButton } from '@/components/ui';
+import { Colors, Fonts, Radius, Spacing, Typography } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
+
+function getInitials(name: string): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export function ProfileView() {
   const { profile, session, signOut } = useAuth();
@@ -19,7 +28,8 @@ export function ProfileView() {
 
   const isKitchen = profile?.role === 'kitchen';
   const roleLabel = isKitchen ? 'Kitchen staff' : 'Employee';
-  const roleIcon = isKitchen ? 'restaurant' : 'person';
+  const displayName = profile?.full_name ?? session?.user.email ?? 'User';
+  const initials = getInitials(displayName);
 
   const handleSignOut = () => {
     Alert.alert('Sign out', 'Are you sure you want to sign out of ThaliCount?', [
@@ -39,39 +49,35 @@ export function ProfileView() {
     ]);
   };
 
-  const initial = (profile?.full_name ?? session?.user.email ?? 'U').trim().charAt(0).toUpperCase();
-
   return (
     <ScrollView
       style={styles.container}
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}
       alwaysBounceVertical={false}>
-      <View style={styles.card}>
+      <Card delayIndex={0} style={styles.heroCard}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initial}</Text>
+          <Text style={styles.avatarText}>{initials}</Text>
         </View>
-        <Text style={styles.name}>{profile?.full_name ?? 'User'}</Text>
+        <Text style={styles.name}>{displayName}</Text>
         {session?.user.email ? <Text style={styles.email}>{session.user.email}</Text> : null}
 
-        <View style={[styles.roleBadge, isKitchen ? styles.roleKitchen : styles.roleEmployee]}>
-          <AppIcon
-            name={roleIcon}
-            size={18}
-            color={isKitchen ? Colors.noReply : Colors.primary}
-          />
-          <Text
+        <View style={styles.rolePill}>
+          <View
             style={[
-              styles.roleText,
-              { color: isKitchen ? Colors.noReply : Colors.primary },
-            ]}>
-            {roleLabel}
-          </Text>
+              styles.roleDot,
+              { backgroundColor: isKitchen ? Colors.noReply : Colors.coming },
+            ]}
+          />
+          <Text style={styles.roleText}>{roleLabel}</Text>
         </View>
-      </View>
+      </Card>
 
-      <View style={styles.infoCard}>
+      <Card delayIndex={1} style={styles.infoCard}>
         <View style={styles.infoRow}>
-          <AppIcon name="schedule" size={20} color={Colors.secondary} />
+          <View style={styles.infoIcon}>
+            <AppIcon name="schedule" size={18} color={Colors.ink} />
+          </View>
           <View style={styles.infoTextWrap}>
             <Text style={styles.infoTitle}>Daily lock time</Text>
             <Text style={styles.infoSubtitle}>
@@ -79,38 +85,36 @@ export function ProfileView() {
             </Text>
           </View>
         </View>
-        <View style={styles.divider} />
+
+        <CardHairline />
+
         <View style={styles.infoRow}>
-          <AppIcon name="info" size={20} color={Colors.secondary} />
+          <View style={styles.infoIcon}>
+            <AppIcon name="info" size={18} color={Colors.ink} />
+          </View>
           <View style={styles.infoTextWrap}>
-            <Text style={styles.infoTitle}>Account management</Text>
+            <Text style={styles.infoTitle}>Role & access</Text>
             <Text style={styles.infoSubtitle}>
-              Contact your company admin to update your name, role, or password.
+              {isKitchen
+                ? 'You have access to live counts, staff lists, and served records.'
+                : 'New accounts start as Employee. Kitchen access is assigned by an admin.'}
             </Text>
           </View>
         </View>
-      </View>
+      </Card>
 
-      <Pressable
-        accessibilityRole="button"
-        disabled={signingOut}
-        onPress={handleSignOut}
-        style={({ pressed }) => [
-          styles.signOutButton,
-          pressed && styles.pressed,
-          signingOut && styles.disabled,
-        ]}>
-        {signingOut ? (
-          <ActivityIndicator color={Colors.notComing} />
-        ) : (
-          <>
-            <AppIcon name="logout" size={20} color={Colors.notComing} />
-            <Text style={styles.signOutText}>Sign out</Text>
-          </>
-        )}
-      </Pressable>
+      <Card delayIndex={2} padded={false} style={styles.actionWrap}>
+        <PillButton
+          label="Sign out"
+          variant="danger"
+          icon="logout"
+          fullWidth
+          loading={signingOut}
+          onPress={handleSignOut}
+        />
+      </Card>
 
-      <Text style={styles.version}>ThaliCount · MVP v1.0</Text>
+      <Text style={styles.version}>ThaliCount · v1.0</Text>
     </ScrollView>
   );
 }
@@ -122,113 +126,97 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.gap,
     paddingBottom: Spacing.xl,
   },
-  card: {
-    backgroundColor: Colors.card,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
+  heroCard: {
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: Spacing.sm,
+    paddingVertical: Spacing.lg + 4,
+    gap: 6,
   },
   avatar: {
     width: 72,
     height: 72,
     borderRadius: Radius.pill,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: Colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.xs,
+    marginBottom: Spacing.sm,
   },
   avatarText: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: Colors.primary,
+    fontFamily: Fonts.bold,
+    fontSize: 26,
+    color: Colors.onInk,
+    letterSpacing: -0.5,
   },
   name: {
-    ...Typography.title,
+    ...Typography.day,
+    fontSize: 22,
     textAlign: 'center',
   },
   email: {
-    ...Typography.body,
-    color: Colors.secondary,
+    fontFamily: Fonts.medium,
+    fontSize: 14,
+    color: Colors.faint,
     textAlign: 'center',
   },
-  roleBadge: {
-    marginTop: Spacing.xs,
+  rolePill: {
+    marginTop: Spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs + 2,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    gap: 7,
+    backgroundColor: Colors.well,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: Radius.pill,
   },
-  roleEmployee: {
-    backgroundColor: Colors.primaryLight,
-  },
-  roleKitchen: {
-    backgroundColor: Colors.noReplyLight,
+  roleDot: {
+    width: 7,
+    height: 7,
+    borderRadius: Radius.pill,
   },
   roleText: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontFamily: Fonts.semiBold,
+    fontSize: 13,
+    color: Colors.ink,
   },
   infoCard: {
-    backgroundColor: Colors.card,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
     gap: Spacing.md,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Spacing.sm + 4,
+    gap: 12,
+  },
+  infoIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.inner,
+    backgroundColor: Colors.well,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   infoTextWrap: {
     flex: 1,
-    gap: Spacing.xs,
+    gap: 2,
   },
   infoTitle: {
-    ...Typography.bodyMedium,
+    ...Typography.cardTitle,
   },
   infoSubtitle: {
-    ...Typography.caption,
-    lineHeight: 20,
+    fontFamily: Fonts.medium,
+    fontSize: 13.5,
+    lineHeight: 19,
+    color: Colors.faint,
   },
-  divider: {
-    height: 1,
-    backgroundColor: Colors.border,
-  },
-  signOutButton: {
-    minHeight: MIN_TOUCH_TARGET,
-    backgroundColor: Colors.card,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.dangerBorder,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-  },
-  signOutText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.notComing,
-  },
-  pressed: {
-    backgroundColor: Colors.notComingLight,
-  },
-  disabled: {
-    opacity: 0.6,
+  actionWrap: {
+    padding: 8,
   },
   version: {
-    ...Typography.caption,
+    fontFamily: Fonts.medium,
+    fontSize: 12.5,
+    color: Colors.faint,
     textAlign: 'center',
-    marginTop: Spacing.sm,
+    marginTop: Spacing.xs,
   },
 });

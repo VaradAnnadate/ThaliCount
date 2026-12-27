@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -10,13 +9,23 @@ import {
 } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
-import { EmptyView, ErrorView, LoadingView, StatusBadge } from '@/components/StateViews';
-import { Colors, MIN_TOUCH_TARGET, Radius, Spacing, Typography } from '@/constants/theme';
+import { EmptyView, ErrorView, LoadingView } from '@/components/StateViews';
+import {
+  Card,
+  CardHairline,
+  SegmentedControl,
+  StatusDot,
+  Toast,
+  type SegmentItem,
+} from '@/components/ui';
+import { Colors, Fonts, Radius, Spacing, Typography } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import {
   formatLockLabel,
   formatSavedTime,
   formatShortDate,
+  formatWeekdayShortDate,
+  getDeviceKolkataDateString,
   getRelativeDayTag,
   getWeekdayLong,
 } from '@/lib/dates';
@@ -24,11 +33,30 @@ import { supabase } from '@/lib/supabase';
 import type { Booking, BookingStatus } from '@/lib/types';
 import { useRefetchOnFocusAndForeground } from '@/lib/useForegroundRefetch';
 
+type Choice = 'coming' | 'not_coming';
+
 interface DayCardState {
   isSaving: boolean;
   savedMessage: string | null;
   errorMessage: string | null;
 }
+
+const CHOICE_ITEMS: SegmentItem<Choice>[] = [
+  {
+    id: 'coming',
+    label: 'Coming',
+    dotColor: Colors.coming,
+    activeColor: Colors.coming,
+    activeTextColor: Colors.onInk,
+  },
+  {
+    id: 'not_coming',
+    label: 'Not coming',
+    dotColor: Colors.notComing,
+    activeColor: Colors.notComing,
+    activeTextColor: Colors.onInk,
+  },
+];
 
 function getFriendlySaveError(error: { code?: string; message: string }): string {
   const msg = error.message.toLowerCase();
@@ -37,7 +65,7 @@ function getFriendlySaveError(error: { code?: string; message: string }): string
     msg.includes('row-level security') ||
     msg.includes('violates row-level')
   ) {
-    return 'This day is now locked (past 7:00 AM India time) and can no longer be changed. The open days have been refreshed.';
+    return 'This day is now locked (past 7:00 AM IST). Open days refreshed.';
   }
   return error.message || 'Could not save your choice. Please try again.';
 }
@@ -50,6 +78,7 @@ export default function BookScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
 
   const loadData = useCallback(
     async (isRefresh = false) => {
@@ -106,11 +135,11 @@ export default function BookScreen() {
 
   useRefetchOnFocusAndForeground(() => loadData(false));
 
-  const handleSelect = async (mealDate: string, isComing: boolean) => {
+  const handleSelect = async (mealDate: string, choice: Choice) => {
     if (!session?.user) return;
+    const isComing = choice === 'coming';
     const previous = bookings[mealDate];
 
-    // Optimistic UI update
     const optimistic: Booking = {
       user_id: session.user.id,
       meal_date: mealDate,
@@ -136,7 +165,6 @@ export default function BookScreen() {
       .single();
 
     if (saveError) {
-      // Restore previous value
       setBookings((prev) => {
         const next = { ...prev };
         if (previous) {
@@ -151,7 +179,7 @@ export default function BookScreen() {
         ...prev,
         [mealDate]: { isSaving: false, savedMessage: null, errorMessage: message },
       }));
-      // Refresh open dates in case the 7:00 AM lock just passed
+      setToast({ message, tone: 'error' });
       if (saveError.code === '42501') {
         void loadData(true);
       }
@@ -160,6 +188,7 @@ export default function BookScreen() {
 
     const savedBooking = data as Booking;
     const normalizedDate = String(savedBooking.meal_date).slice(0, 10);
+    const savedLabel = formatSavedTime(savedBooking.updated_at);
     setBookings((prev) => ({
       ...prev,
       [normalizedDate]: { ...savedBooking, meal_date: normalizedDate },
@@ -168,10 +197,14 @@ export default function BookScreen() {
       ...prev,
       [normalizedDate]: {
         isSaving: false,
-        savedMessage: formatSavedTime(savedBooking.updated_at),
+        savedMessage: savedLabel,
         errorMessage: null,
       },
     }));
+    setToast({
+      message: `${isComing ? 'Coming' : 'Not coming'} saved for ${formatShortDate(normalizedDate)}`,
+      tone: 'success',
+    });
   };
 
   if (loading && openDates.length === 0) {
@@ -193,289 +226,254 @@ export default function BookScreen() {
     );
   }
 
+  const firstName = (profile?.full_name ?? 'there').trim().split(/\s+/)[0];
+  const todayLabel = formatWeekdayShortDate(getDeviceKolkataDateString());
+
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => void loadData(true)}
-          colors={[Colors.primary]}
-          tintColor={Colors.primary}
-        />
-      }>
-      <Text style={styles.greeting}>
-        Hello, {profile?.full_name ?? 'there'}. Let the kitchen know if you are eating.
-      </Text>
-
-      {error ? (
-        <View style={styles.inlineErrorBanner}>
-          <AppIcon name="error_outline" size={18} color={Colors.notComing} />
-          <Text style={styles.inlineErrorText}>{error}</Text>
-        </View>
-      ) : null}
-
-      {openDates.map((dateStr) => {
-        const booking = bookings[dateStr];
-        const status: BookingStatus = !booking
-          ? 'no_reply'
-          : booking.is_coming
-            ? 'coming'
-            : 'not_coming';
-        const state = cardState[dateStr];
-        const relativeTag = getRelativeDayTag(dateStr);
-        const comingSelected = status === 'coming';
-        const notComingSelected = status === 'not_coming';
-
-        return (
-          <View key={dateStr} style={styles.card}>
-            <View style={styles.cardHeader}>
-              <View style={styles.dateInfo}>
-                <View style={styles.weekdayRow}>
-                  <Text style={styles.weekday}>{getWeekdayLong(dateStr)}</Text>
-                  {relativeTag ? (
-                    <View style={styles.dayTag}>
-                      <Text style={styles.dayTagText}>{relativeTag}</Text>
-                    </View>
-                  ) : null}
-                </View>
-                <Text style={styles.dateSubtitle}>{formatShortDate(dateStr)}</Text>
-              </View>
-              <StatusBadge status={status} compact />
-            </View>
-
-            <View style={styles.lockRow}>
-              <AppIcon name="lock" size={16} color={Colors.secondary} />
-              <Text style={styles.lockText}>{formatLockLabel(dateStr)}</Text>
-            </View>
-
-            <View style={styles.buttonRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: comingSelected, disabled: state?.isSaving }}
-                disabled={state?.isSaving}
-                onPress={() => void handleSelect(dateStr, true)}
-                style={({ pressed }) => [
-                  styles.choiceButton,
-                  comingSelected ? styles.comingSelected : styles.comingUnselected,
-                  pressed && styles.buttonPressed,
-                ]}>
-                <AppIcon
-                  name="check_circle"
-                  size={20}
-                  color={comingSelected ? Colors.white : Colors.primary}
-                />
-                <Text
-                  style={[
-                    styles.choiceButtonText,
-                    { color: comingSelected ? Colors.white : Colors.primary },
-                  ]}>
-                  Coming
-                </Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: notComingSelected, disabled: state?.isSaving }}
-                disabled={state?.isSaving}
-                onPress={() => void handleSelect(dateStr, false)}
-                style={({ pressed }) => [
-                  styles.choiceButton,
-                  notComingSelected ? styles.notComingSelected : styles.notComingUnselected,
-                  pressed && styles.buttonPressed,
-                ]}>
-                <AppIcon
-                  name="cancel"
-                  size={20}
-                  color={notComingSelected ? Colors.white : Colors.notComing}
-                />
-                <Text
-                  style={[
-                    styles.choiceButtonText,
-                    { color: notComingSelected ? Colors.white : Colors.notComing },
-                  ]}>
-                  Not coming
-                </Text>
-              </Pressable>
-            </View>
-
-            <View style={styles.feedbackRow}>
-              {state?.isSaving ? (
-                <>
-                  <ActivityIndicator size="small" color={Colors.primary} />
-                  <Text style={styles.savingText}>Saving...</Text>
-                </>
-              ) : state?.errorMessage ? (
-                <>
-                  <AppIcon name="error_outline" size={16} color={Colors.notComing} />
-                  <Text style={styles.errorText}>{state.errorMessage}</Text>
-                </>
-              ) : state?.savedMessage ? (
-                <>
-                  <AppIcon name="check" size={16} color={Colors.primary} />
-                  <Text style={styles.savedText}>{state.savedMessage}</Text>
-                </>
-              ) : booking ? (
-                <>
-                  <AppIcon name="check" size={16} color={Colors.secondary} />
-                  <Text style={styles.mutedText}>Saved</Text>
-                </>
-              ) : (
-                <Text style={styles.mutedText}>No reply is not counted as coming.</Text>
-              )}
-            </View>
+    <View style={styles.root}>
+      <ScrollView
+        style={styles.container}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void loadData(true)}
+            colors={[Colors.ink]}
+            tintColor={Colors.ink}
+          />
+        }>
+        <View style={styles.greetingRow}>
+          <View style={styles.greetingTextWrap}>
+            <Text style={styles.greeting}>Hi, {firstName}</Text>
+            <Text style={styles.greetingSub}>Mark whether you will eat</Text>
           </View>
-        );
-      })}
-    </ScrollView>
+          <View style={styles.dateChip}>
+            <Text style={styles.dateChipText}>{todayLabel}</Text>
+          </View>
+        </View>
+
+        {error ? (
+          <Card style={styles.errorCard}>
+            <Text style={styles.errorText}>{error}</Text>
+          </Card>
+        ) : null}
+
+        {openDates.map((dateStr, idx) => {
+          const booking = bookings[dateStr];
+          const status: BookingStatus = !booking
+            ? 'no_reply'
+            : booking.is_coming
+              ? 'coming'
+              : 'not_coming';
+          const selectedChoice: Choice | null = !booking
+            ? null
+            : booking.is_coming
+              ? 'coming'
+              : 'not_coming';
+          const state = cardState[dateStr];
+          const relativeTag = getRelativeDayTag(dateStr);
+
+          return (
+            <Card key={dateStr} delayIndex={idx} style={styles.dayCard}>
+              <View style={styles.cardHeader}>
+                <View style={styles.dateInfo}>
+                  <View style={styles.weekdayRow}>
+                    <Text style={styles.weekday}>{getWeekdayLong(dateStr)}</Text>
+                    {relativeTag ? (
+                      <View style={styles.relChip}>
+                        <Text style={styles.relChipText}>{relativeTag}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text style={styles.dateSubtitle}>{formatShortDate(dateStr)}</Text>
+                </View>
+
+                <StatusDot status={status} />
+              </View>
+
+              <View style={styles.lockChip}>
+                <AppIcon name="lock" size={14} color={Colors.muted} />
+                <Text style={styles.lockText}>{formatLockLabel(dateStr)}</Text>
+              </View>
+
+              <SegmentedControl
+                items={CHOICE_ITEMS}
+                value={selectedChoice}
+                disabled={state?.isSaving}
+                onChange={(val) => void handleSelect(dateStr, val)}
+                accessibilityLabel={`Meal choice for ${getWeekdayLong(dateStr)} ${formatShortDate(dateStr)}`}
+              />
+
+              <CardHairline />
+
+              <View style={styles.footerRow}>
+                {state?.isSaving ? (
+                  <>
+                    <ActivityIndicator size="small" color={Colors.ink} />
+                    <Text style={styles.savingText}>Saving...</Text>
+                  </>
+                ) : state?.errorMessage ? (
+                  <Text style={styles.errorText}>{state.errorMessage}</Text>
+                ) : state?.savedMessage ? (
+                  <>
+                    <AppIcon name="check" size={15} color={Colors.coming} />
+                    <Text style={styles.savedText}>{state.savedMessage}</Text>
+                  </>
+                ) : booking ? (
+                  <>
+                    <AppIcon name="check" size={15} color={Colors.muted} />
+                    <Text style={styles.faintText}>Saved</Text>
+                  </>
+                ) : (
+                  <Text style={styles.faintText}>No reply is not counted as coming.</Text>
+                )}
+              </View>
+            </Card>
+          );
+        })}
+      </ScrollView>
+
+      <Toast
+        message={toast?.message ?? null}
+        tone={toast?.tone ?? 'success'}
+        onHide={() => setToast(null)}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
     backgroundColor: Colors.background,
   },
+  container: {
+    flex: 1,
+  },
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
-    paddingBottom: Spacing.xl,
+    gap: Spacing.gap,
+    paddingBottom: Spacing.xl + 40,
   },
-  greeting: {
-    ...Typography.body,
-    color: Colors.secondary,
-  },
-  inlineErrorBanner: {
+  greetingRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: Spacing.sm,
-    backgroundColor: Colors.notComingLight,
-    borderRadius: Radius.md,
-    padding: Spacing.sm + 4,
-    borderWidth: 1,
-    borderColor: Colors.dangerBorder,
+    marginBottom: 4,
   },
-  inlineErrorText: {
+  greetingTextWrap: {
     flex: 1,
-    fontSize: 14,
-    color: Colors.notComing,
+    gap: 2,
   },
-  card: {
+  greeting: {
+    fontFamily: Fonts.bold,
+    fontSize: 18,
+    color: Colors.ink,
+    letterSpacing: -0.3,
+  },
+  greetingSub: {
+    fontFamily: Fonts.medium,
+    fontSize: 13,
+    color: Colors.faint,
+  },
+  dateChip: {
     backgroundColor: Colors.card,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
     borderWidth: 1,
-    borderColor: Colors.border,
-    gap: Spacing.md,
+    borderColor: Colors.rim,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  dateChipText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 12.5,
+    color: Colors.ink,
+  },
+  errorCard: {
+    backgroundColor: Colors.notComingBg,
+    borderColor: 'rgba(177, 65, 42, 0.2)',
+  },
+  dayCard: {
+    gap: 14,
   },
   cardHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-start',
+    justifyContent: 'space-between',
     gap: Spacing.sm,
   },
   dateInfo: {
     flex: 1,
-    gap: Spacing.xs,
+    gap: 2,
   },
   weekdayRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: 8,
     flexWrap: 'wrap',
   },
   weekday: {
     ...Typography.day,
+    fontSize: 22,
   },
-  dayTag: {
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
+  relChip: {
+    backgroundColor: Colors.well,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: Radius.pill,
   },
-  dayTagText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.secondary,
+  relChipText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 11.5,
+    color: Colors.muted,
   },
   dateSubtitle: {
-    ...Typography.body,
-    color: Colors.secondary,
+    fontFamily: Fonts.medium,
+    fontSize: 14,
+    color: Colors.faint,
   },
-  lockRow: {
+  lockChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs + 2,
-    marginTop: -Spacing.xs,
+    alignSelf: 'flex-start',
+    gap: 6,
+    backgroundColor: Colors.well,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
   },
   lockText: {
-    ...Typography.caption,
+    fontFamily: Fonts.semiBold,
+    fontSize: 12,
+    color: Colors.muted,
   },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  choiceButton: {
-    flex: 1,
-    minHeight: MIN_TOUCH_TARGET,
-    borderRadius: Radius.md,
-    borderWidth: 1.5,
+  footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.sm,
-  },
-  comingSelected: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  comingUnselected: {
-    backgroundColor: Colors.card,
-    borderColor: Colors.primary,
-  },
-  notComingSelected: {
-    backgroundColor: Colors.notComing,
-    borderColor: Colors.notComing,
-  },
-  notComingUnselected: {
-    backgroundColor: Colors.card,
-    borderColor: Colors.notComing,
-  },
-  choiceButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  buttonPressed: {
-    opacity: 0.85,
-  },
-  feedbackRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs + 2,
-    minHeight: 20,
+    gap: 6,
+    minHeight: 18,
   },
   savingText: {
-    fontSize: 14,
-    color: Colors.primary,
-    fontWeight: '500',
+    fontFamily: Fonts.semiBold,
+    fontSize: 12.5,
+    color: Colors.ink,
   },
   savedText: {
-    fontSize: 14,
-    color: Colors.primary,
-    fontWeight: '600',
+    fontFamily: Fonts.semiBold,
+    fontSize: 12.5,
+    color: Colors.coming,
+  },
+  faintText: {
+    fontFamily: Fonts.medium,
+    fontSize: 12.5,
+    color: Colors.faint,
   },
   errorText: {
     flex: 1,
-    fontSize: 14,
+    fontFamily: Fonts.semiBold,
+    fontSize: 12.5,
     color: Colors.notComing,
-    fontWeight: '500',
-  },
-  mutedText: {
-    fontSize: 14,
-    color: Colors.secondary,
   },
 });

@@ -1,67 +1,169 @@
+import { Platform } from 'react-native';
+import { Easing } from 'react-native-reanimated';
+
 export const Colors = {
-  primary: '#1F7A4D',
-  primaryLight: '#E6F3EC',
-  primaryPressed: '#18613D',
-  background: '#FAF8F3',
-  card: '#FFFFFF',
-  text: '#1C1C1A',
-  secondary: '#6B6A64',
-  border: '#E5E1D8',
-  notComing: '#B3261E',
-  notComingLight: '#FCE8E6',
-  noReply: '#8A5A00',
-  noReplyLight: '#FDF3DC',
-  white: '#FFFFFF',
-  dangerBorder: '#E8B4B0',
+  // Corbel-inspired monochrome palette (light theme only)
+  background: '#EFEFED',
+  card: '#FCFCFB',
+  cardMuted: '#E6E6E3',
+  rim: '#FFFFFF',
+  ink: '#121212',
+  onInk: '#F6F6F4',
+  onInkMuted: 'rgba(246, 246, 244, 0.68)',
+  onInkHairline: 'rgba(246, 246, 244, 0.14)',
+  onInkWell: 'rgba(246, 246, 244, 0.12)',
+
+  // Text hierarchy
+  text: '#121212',
+  muted: '#4F4F4C',
+  faint: '#636360',
+
+  // Surfaces & borders
+  well: 'rgba(17, 17, 17, 0.06)',
+  hairline: 'rgba(17, 17, 17, 0.09)',
+  hatchStroke: 'rgba(18, 18, 18, 0.24)',
+  hatchBg: 'rgba(18, 18, 18, 0.04)',
+
+  // Semantic statuses (always paired with dot/icon + word)
+  coming: '#22735C',
+  comingBg: '#D5EEE4',
+  notComing: '#B1412A',
+  notComingBg: '#F8E1DA',
+  noReply: '#85580A',
+  noReplyBg: '#F5EAD2',
+
+  // Compatibility aliases
+  primary: '#121212',
+  primaryLight: 'rgba(17, 17, 17, 0.06)',
+  secondary: '#4F4F4C',
+  border: 'rgba(17, 17, 17, 0.09)',
+  white: '#FCFCFB',
+} as const;
+
+export const Fonts = {
+  medium: 'Urbanist_500Medium',
+  semiBold: 'Urbanist_600SemiBold',
+  bold: 'Urbanist_700Bold',
 } as const;
 
 export const Spacing = {
   xs: 4,
   sm: 8,
+  gap: 12,
   md: 16,
+  cardPad: 20,
   lg: 24,
   xl: 32,
 } as const;
 
 export const Radius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
+  sm: 10,
+  inner: 14,
+  card: 22,
   pill: 999,
 } as const;
 
 export const Typography = {
-  title: {
-    fontSize: 24,
-    fontWeight: '700' as const,
-    color: Colors.text,
+  screenTitle: {
+    fontFamily: Fonts.bold,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.6,
+    color: Colors.ink,
+  },
+  cardTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 15,
+    lineHeight: 20,
+    letterSpacing: -0.2,
+    color: Colors.ink,
   },
   day: {
+    fontFamily: Fonts.bold,
     fontSize: 20,
-    fontWeight: '600' as const,
-    color: Colors.text,
+    lineHeight: 26,
+    letterSpacing: -0.4,
+    color: Colors.ink,
+  },
+  bigNumber: {
+    fontFamily: Fonts.bold,
+    fontSize: 40,
+    lineHeight: 44,
+    letterSpacing: -1.4,
+    fontVariant: ['tabular-nums'] as ('tabular-nums')[],
+    color: Colors.ink,
+  },
+  heroNumber: {
+    fontFamily: Fonts.bold,
+    fontSize: 64,
+    lineHeight: 68,
+    letterSpacing: -2.4,
+    fontVariant: ['tabular-nums'] as ('tabular-nums')[],
+    color: Colors.onInk,
   },
   body: {
-    fontSize: 16,
-    fontWeight: '400' as const,
-    color: Colors.text,
+    fontFamily: Fonts.medium,
+    fontSize: 15,
+    lineHeight: 21,
+    color: Colors.ink,
   },
-  bodyMedium: {
-    fontSize: 16,
-    fontWeight: '600' as const,
-    color: Colors.text,
+  bodySemi: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 15,
+    lineHeight: 21,
+    color: Colors.ink,
   },
-  caption: {
-    fontSize: 14,
-    fontWeight: '400' as const,
-    color: Colors.secondary,
+  label: {
+    fontFamily: Fonts.medium,
+    fontSize: 12.5,
+    lineHeight: 16,
+    color: Colors.faint,
   },
-  kitchenCount: {
-    fontSize: 64,
-    fontWeight: '700' as const,
-    color: Colors.primary,
-    lineHeight: 72,
+  labelSemi: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 12.5,
+    lineHeight: 16,
+    color: Colors.muted,
   },
 } as const;
 
-export const MIN_TOUCH_TARGET = 52;
+export const MIN_TOUCH_TARGET = 48;
+
+export const Shadows = {
+  card: Platform.select({
+    android: {
+      elevation: 3,
+      shadowColor: '#000000',
+    },
+    default: {
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.06,
+      shadowRadius: 20,
+    },
+  }),
+  floating: Platform.select({
+    android: {
+      elevation: 10,
+      shadowColor: '#000000',
+    },
+    default: {
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 14 },
+      shadowOpacity: 0.24,
+      shadowRadius: 26,
+    },
+  }),
+};
+
+export const Motion = {
+  expo: Easing.bezier(0.16, 1, 0.3, 1),
+  enterDuration: 600,
+  stagger: 70,
+  enterOffset: 24,
+  countDuration: 1200,
+  chartDuration: 1100,
+  pressScale: 0.97,
+  pressDuration: 110,
+  segDuration: 280,
+} as const;

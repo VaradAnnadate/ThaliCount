@@ -1,16 +1,29 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { AndroidSymbol } from 'expo-symbols';
 
 import { AppIcon } from '@/components/AppIcon';
-import { Colors, MIN_TOUCH_TARGET, Radius, Spacing, Typography } from '@/constants/theme';
+import { Card } from '@/components/ui/Card';
+import { PillButton } from '@/components/ui/PillButton';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { StatusDot } from '@/components/ui/StatusDot';
+import { Colors, Fonts, Radius, Spacing, Typography } from '@/constants/theme';
 import type { BookingStatus } from '@/lib/types';
 
 export function LoadingView({ label = 'Loading...' }: { label?: string }) {
   return (
-    <View style={styles.center}>
-      <ActivityIndicator size="large" color={Colors.primary} />
-      <Text style={styles.stateText}>{label}</Text>
+    <View style={styles.skeletonWrap} accessibilityLabel={label}>
+      <Skeleton width="46%" height={14} radius={Radius.pill} />
+      <Card style={styles.skeletonCard}>
+        <Skeleton width="38%" height={14} radius={Radius.pill} />
+        <Skeleton width="52%" height={40} radius={Radius.inner} />
+        <Skeleton width="100%" height={48} radius={Radius.pill} />
+      </Card>
+      <Card style={styles.skeletonCard}>
+        <Skeleton width="42%" height={14} radius={Radius.pill} />
+        <Skeleton width="66%" height={24} radius={Radius.inner} />
+        <Skeleton width="100%" height={48} radius={Radius.pill} />
+      </Card>
     </View>
   );
 }
@@ -30,20 +43,21 @@ export function EmptyView({
 }) {
   return (
     <View style={styles.center}>
-      <View style={styles.iconCircle}>
-        <AppIcon name={icon} size={28} color={Colors.secondary} />
-      </View>
-      <Text style={styles.stateTitle}>{title}</Text>
-      <Text style={styles.stateText}>{message}</Text>
-      {onRetry ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={onRetry}
-          style={({ pressed }) => [styles.retryButton, pressed && styles.buttonPressed]}>
-          <AppIcon name="refresh" size={18} color={Colors.white} />
-          <Text style={styles.retryButtonText}>{retryLabel}</Text>
-        </Pressable>
-      ) : null}
+      <Card style={styles.stateCard}>
+        <View style={styles.iconCircle}>
+          <AppIcon name={icon} size={26} color={Colors.ink} />
+        </View>
+        <Text style={styles.stateTitle}>{title}</Text>
+        <Text style={styles.stateText}>{message}</Text>
+        {onRetry ? (
+          <PillButton
+            label={retryLabel}
+            icon="refresh"
+            onPress={onRetry}
+            style={styles.stateButton}
+          />
+        ) : null}
+      </Card>
     </View>
   );
 }
@@ -59,135 +73,73 @@ export function ErrorView({
 }) {
   return (
     <View style={styles.center}>
-      <View style={[styles.iconCircle, styles.errorCircle]}>
-        <AppIcon name="error_outline" size={28} color={Colors.notComing} />
-      </View>
-      <Text style={styles.stateTitle}>{title}</Text>
-      <Text style={styles.stateText}>{message}</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onRetry}
-        style={({ pressed }) => [styles.retryButton, pressed && styles.buttonPressed]}>
-        <AppIcon name="refresh" size={18} color={Colors.white} />
-        <Text style={styles.retryButtonText}>Try again</Text>
-      </Pressable>
+      <Card style={styles.stateCard}>
+        <View style={[styles.iconCircle, styles.errorCircle]}>
+          <AppIcon name="error_outline" size={26} color={Colors.notComing} />
+        </View>
+        <Text style={styles.stateTitle}>{title}</Text>
+        <Text style={styles.stateText}>{message}</Text>
+        <PillButton
+          label="Try again"
+          icon="refresh"
+          onPress={onRetry}
+          style={styles.stateButton}
+        />
+      </Card>
     </View>
   );
 }
 
-const STATUS_META: Record<
-  BookingStatus,
-  { label: string; icon: AndroidSymbol; color: string; backgroundColor: string }
-> = {
-  coming: {
-    label: 'Coming',
-    icon: 'check_circle',
-    color: Colors.primary,
-    backgroundColor: Colors.primaryLight,
-  },
-  not_coming: {
-    label: 'Not coming',
-    icon: 'cancel',
-    color: Colors.notComing,
-    backgroundColor: Colors.notComingLight,
-  },
-  no_reply: {
-    label: 'No reply',
-    icon: 'schedule',
-    color: Colors.noReply,
-    backgroundColor: Colors.noReplyLight,
-  },
-};
-
-export function StatusBadge({ status, compact = false }: { status: BookingStatus; compact?: boolean }) {
-  const meta = STATUS_META[status];
-  return (
-    <View
-      accessibilityLabel={meta.label}
-      style={[
-        styles.badge,
-        { backgroundColor: meta.backgroundColor },
-        compact && styles.badgeCompact,
-      ]}>
-      <AppIcon name={meta.icon} size={compact ? 16 : 18} color={meta.color} />
-      <Text style={[styles.badgeText, { color: meta.color }, compact && styles.badgeTextCompact]}>
-        {meta.label}
-      </Text>
-    </View>
-  );
+export function StatusBadge({ status }: { status: BookingStatus; compact?: boolean }) {
+  return <StatusDot status={status} pill />;
 }
 
 const styles = StyleSheet.create({
+  skeletonWrap: {
+    flex: 1,
+    padding: Spacing.md,
+    gap: Spacing.gap,
+    backgroundColor: Colors.background,
+  },
+  skeletonCard: {
+    gap: Spacing.gap,
+  },
   center: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    padding: Spacing.lg,
-    gap: Spacing.sm,
+    padding: Spacing.md,
     backgroundColor: Colors.background,
+  },
+  stateCard: {
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.xl,
   },
   iconCircle: {
     width: 56,
     height: 56,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderRadius: Radius.inner,
+    backgroundColor: Colors.well,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.xs,
   },
   errorCircle: {
-    backgroundColor: Colors.notComingLight,
-    borderColor: Colors.dangerBorder,
+    backgroundColor: Colors.notComingBg,
   },
   stateTitle: {
     ...Typography.day,
     textAlign: 'center',
   },
   stateText: {
-    ...Typography.body,
-    color: Colors.secondary,
+    fontFamily: Fonts.medium,
+    fontSize: 14.5,
+    lineHeight: 20,
+    color: Colors.faint,
     textAlign: 'center',
-    maxWidth: 320,
+    maxWidth: 300,
   },
-  retryButton: {
+  stateButton: {
     marginTop: Spacing.sm,
-    minHeight: MIN_TOUCH_TARGET,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-  },
-  retryButtonText: {
-    color: Colors.white,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  buttonPressed: {
-    opacity: 0.85,
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: Spacing.xs + 2,
-    paddingHorizontal: Spacing.sm + 4,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: Radius.pill,
-  },
-  badgeCompact: {
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.xs,
-  },
-  badgeText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  badgeTextCompact: {
-    fontSize: 14,
   },
 });

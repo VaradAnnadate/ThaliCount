@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,10 +12,16 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
-import { Colors, MIN_TOUCH_TARGET, Radius, Spacing, Typography } from '@/constants/theme';
+import { Card, PillButton, SegmentedControl } from '@/components/ui';
+import { Colors, Fonts, MIN_TOUCH_TARGET, Radius, Spacing, Typography } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 
 type AuthMode = 'signin' | 'signup';
+
+const AUTH_SEGMENTS: { id: AuthMode; label: string }[] = [
+  { id: 'signin', label: 'Sign in' },
+  { id: 'signup', label: 'Create account' },
+];
 
 export default function LoginScreen() {
   const { signIn, signUp, isConfigured, profileError, session, refreshProfile, signOut } = useAuth();
@@ -100,27 +105,37 @@ export default function LoginScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
-            <View style={styles.logoCircle}>
-              <AppIcon name="restaurant" size={32} color={Colors.white} />
+            <View style={styles.logoMark}>
+              <AppIcon name="restaurant" size={26} color={Colors.onInk} />
             </View>
             <Text style={styles.title}>ThaliCount</Text>
             <Text style={styles.subtitle}>
               {isSignUp
                 ? 'Create your account to mark your daily meals.'
-                : 'Sign in to tell the kitchen whether you will eat.'}
+                : 'Tell the kitchen whether you will eat today.'}
             </Text>
           </View>
 
           {!isConfigured ? (
-            <View style={styles.bannerWarning}>
-              <AppIcon name="warning" size={20} color={Colors.noReply} />
-              <Text style={styles.bannerWarningText}>
-                Supabase credentials are missing. Copy .env.example to .env and add your project URL and publishable key, then restart Expo.
-              </Text>
-            </View>
+            <Card delayIndex={0} style={styles.warningCard}>
+              <View style={styles.bannerRow}>
+                <AppIcon name="warning" size={18} color={Colors.noReply} />
+                <Text style={styles.warningText}>
+                  Supabase credentials are missing. Copy .env.example to .env and add your project URL and publishable key, then restart Expo.
+                </Text>
+              </View>
+            </Card>
           ) : null}
 
-          <View style={styles.card}>
+          <Card delayIndex={1} style={styles.card}>
+            <SegmentedControl
+              items={AUTH_SEGMENTS}
+              value={mode}
+              onChange={switchMode}
+              disabled={submitting}
+              accessibilityLabel="Choose sign in or create account"
+            />
+
             {isSignUp ? (
               <View style={styles.field}>
                 <Text style={styles.label}>Full name</Text>
@@ -128,7 +143,7 @@ export default function LoginScreen() {
                   value={fullName}
                   onChangeText={setFullName}
                   placeholder="Priya Sharma"
-                  placeholderTextColor={Colors.secondary}
+                  placeholderTextColor={Colors.faint}
                   autoCapitalize="words"
                   autoComplete="name"
                   textContentType="name"
@@ -145,7 +160,7 @@ export default function LoginScreen() {
                 value={email}
                 onChangeText={setEmail}
                 placeholder="you@company.com"
-                placeholderTextColor={Colors.secondary}
+                placeholderTextColor={Colors.faint}
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="email"
@@ -164,7 +179,7 @@ export default function LoginScreen() {
                   value={password}
                   onChangeText={setPassword}
                   placeholder={isSignUp ? 'At least 6 characters' : 'Enter your password'}
-                  placeholderTextColor={Colors.secondary}
+                  placeholderTextColor={Colors.faint}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -182,8 +197,8 @@ export default function LoginScreen() {
                   style={styles.eyeButton}>
                   <AppIcon
                     name={showPassword ? 'visibility_off' : 'visibility'}
-                    size={22}
-                    color={Colors.secondary}
+                    size={20}
+                    color={Colors.muted}
                   />
                 </Pressable>
               </View>
@@ -196,7 +211,7 @@ export default function LoginScreen() {
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
                   placeholder="Re-enter your password"
-                  placeholderTextColor={Colors.secondary}
+                  placeholderTextColor={Colors.faint}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -212,68 +227,44 @@ export default function LoginScreen() {
 
             {successMessage ? (
               <View style={styles.successBox}>
-                <AppIcon name="check_circle" size={20} color={Colors.primary} />
+                <View style={[styles.msgDot, { backgroundColor: Colors.coming }]} />
                 <Text style={styles.successText}>{successMessage}</Text>
               </View>
             ) : null}
 
             {displayError ? (
               <View style={styles.errorBox}>
-                <AppIcon name="error_outline" size={20} color={Colors.notComing} />
+                <View style={[styles.msgDot, { backgroundColor: Colors.notComing }]} />
                 <Text style={styles.errorText}>{displayError}</Text>
               </View>
             ) : null}
 
-            <Pressable
-              accessibilityRole="button"
-              disabled={submitting}
+            <PillButton
+              label={isSignUp ? 'Create account' : 'Sign in'}
+              variant="ink"
+              fullWidth
+              loading={submitting}
               onPress={() => void handleSubmit()}
-              style={({ pressed }) => [
-                styles.submitButton,
-                pressed && styles.submitPressed,
-                submitting && styles.submitDisabled,
-              ]}>
-              {submitting ? (
-                <ActivityIndicator color={Colors.white} />
-              ) : (
-                <Text style={styles.submitText}>
-                  {isSignUp ? 'Create account' : 'Sign in'}
-                </Text>
-              )}
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              disabled={submitting}
-              onPress={() => switchMode(isSignUp ? 'signin' : 'signup')}
-              style={styles.toggleButton}>
-              <Text style={styles.toggleText}>
-                {isSignUp
-                  ? 'Already have an account? '
-                  : 'New to ThaliCount? '}
-                <Text style={styles.toggleTextBold}>
-                  {isSignUp ? 'Sign in' : 'Create account'}
-                </Text>
-              </Text>
-            </Pressable>
+              style={styles.submitBtn}
+            />
 
             {session && profileError ? (
               <View style={styles.recoveryRow}>
-                <Pressable
-                  accessibilityRole="button"
+                <PillButton
+                  label="Retry"
+                  variant="subtle"
                   onPress={() => void refreshProfile()}
-                  style={styles.secondaryButton}>
-                  <Text style={styles.secondaryButtonText}>Retry profile</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
+                  style={styles.flex}
+                />
+                <PillButton
+                  label="Sign out"
+                  variant="outline"
                   onPress={() => void signOut()}
-                  style={styles.secondaryButton}>
-                  <Text style={styles.secondaryButtonText}>Sign out</Text>
-                </Pressable>
+                  style={styles.flex}
+                />
               </View>
             ) : null}
-          </View>
+          </Card>
 
           <Text style={styles.footerNote}>
             New accounts start as Employee. Kitchen staff roles are assigned by an admin.
@@ -296,173 +287,139 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     padding: Spacing.md,
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   header: {
     alignItems: 'center',
     gap: Spacing.sm,
-  },
-  logoCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: Spacing.xs,
   },
+  logoMark: {
+    width: 56,
+    height: 56,
+    borderRadius: Radius.inner + 2,
+    backgroundColor: Colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
   title: {
-    ...Typography.title,
-    fontSize: 28,
+    ...Typography.screenTitle,
   },
   subtitle: {
-    ...Typography.body,
-    color: Colors.secondary,
+    fontFamily: Fonts.medium,
+    fontSize: 15,
+    lineHeight: 21,
+    color: Colors.faint,
     textAlign: 'center',
-    maxWidth: 300,
+    maxWidth: 290,
   },
-  bannerWarning: {
+  warningCard: {
+    backgroundColor: Colors.noReplyBg,
+    borderColor: 'rgba(133, 88, 10, 0.2)',
+  },
+  bannerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Spacing.sm,
-    backgroundColor: Colors.noReplyLight,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: '#E5CFA0',
+    gap: 10,
   },
-  bannerWarningText: {
+  warningText: {
     flex: 1,
-    fontSize: 14,
-    lineHeight: 20,
+    fontFamily: Fonts.medium,
+    fontSize: 13.5,
+    lineHeight: 19,
     color: Colors.noReply,
   },
   card: {
-    backgroundColor: Colors.card,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
     gap: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
   },
   field: {
-    gap: Spacing.xs + 2,
+    gap: 6,
   },
   label: {
-    ...Typography.bodyMedium,
+    fontFamily: Fonts.semiBold,
+    fontSize: 12.5,
+    color: Colors.muted,
+    marginLeft: 12,
   },
   input: {
-    minHeight: MIN_TOUCH_TARGET,
-    backgroundColor: Colors.background,
+    minHeight: MIN_TOUCH_TARGET + 2,
+    backgroundColor: Colors.well,
     borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.md,
-    fontSize: 16,
-    color: Colors.text,
+    borderColor: Colors.hairline,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 18,
+    fontFamily: Fonts.medium,
+    fontSize: 15,
+    color: Colors.ink,
   },
   passwordRow: {
     position: 'relative',
     justifyContent: 'center',
   },
   passwordInput: {
-    paddingRight: 56,
+    paddingRight: 52,
   },
   eyeButton: {
     position: 'absolute',
-    right: 0,
+    right: 4,
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: Radius.pill,
   },
   successBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Spacing.sm,
-    backgroundColor: Colors.primaryLight,
-    borderRadius: Radius.md,
-    padding: Spacing.sm + 4,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-  },
-  successText: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 20,
-    color: Colors.primary,
-    fontWeight: '500',
+    gap: 10,
+    backgroundColor: Colors.comingBg,
+    borderRadius: Radius.inner,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Spacing.sm,
-    backgroundColor: Colors.notComingLight,
-    borderRadius: Radius.md,
-    padding: Spacing.sm + 4,
-    borderWidth: 1,
-    borderColor: Colors.dangerBorder,
+    gap: 10,
+    backgroundColor: Colors.notComingBg,
+    borderRadius: Radius.inner,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  msgDot: {
+    width: 7,
+    height: 7,
+    borderRadius: Radius.pill,
+    marginTop: 6,
+  },
+  successText: {
+    flex: 1,
+    fontFamily: Fonts.semiBold,
+    fontSize: 13.5,
+    lineHeight: 19,
+    color: Colors.coming,
   },
   errorText: {
     flex: 1,
-    fontSize: 14,
-    lineHeight: 20,
+    fontFamily: Fonts.semiBold,
+    fontSize: 13.5,
+    lineHeight: 19,
     color: Colors.notComing,
-    fontWeight: '500',
   },
-  submitButton: {
-    minHeight: MIN_TOUCH_TARGET,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: Spacing.xs,
-  },
-  submitPressed: {
-    backgroundColor: Colors.primaryPressed,
-  },
-  submitDisabled: {
-    opacity: 0.7,
-  },
-  submitText: {
-    color: Colors.white,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  toggleButton: {
-    minHeight: MIN_TOUCH_TARGET,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toggleText: {
-    fontSize: 15,
-    color: Colors.secondary,
-  },
-  toggleTextBold: {
-    color: Colors.primary,
-    fontWeight: '600',
+  submitBtn: {
+    marginTop: 4,
   },
   recoveryRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
   },
-  secondaryButton: {
-    flex: 1,
-    minHeight: MIN_TOUCH_TARGET,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: Colors.text,
-  },
   footerNote: {
-    ...Typography.caption,
+    fontFamily: Fonts.medium,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: Colors.faint,
     textAlign: 'center',
-    lineHeight: 20,
+    paddingHorizontal: Spacing.md,
   },
 });

@@ -1,17 +1,17 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { Colors } from '@/constants/theme';
+import { Colors, Fonts } from '@/constants/theme';
 
 export default function EmployeeTabsLayout() {
   return (
     <NativeTabs
       backgroundColor={Colors.card}
-      tintColor={Colors.primary}
-      indicatorColor={Colors.primaryLight}
-      iconColor={{ default: Colors.secondary, selected: Colors.primary }}
+      tintColor={Colors.ink}
+      indicatorColor={Colors.well}
+      iconColor={{ default: Colors.faint, selected: Colors.ink }}
       labelStyle={{
-        default: { color: Colors.secondary },
-        selected: { color: Colors.primary },
+        default: { color: Colors.faint, fontFamily: Fonts.semiBold },
+        selected: { color: Colors.ink, fontFamily: Fonts.bold },
       }}
       labelVisibilityMode="labeled">
       <NativeTabs.Trigger name="book">

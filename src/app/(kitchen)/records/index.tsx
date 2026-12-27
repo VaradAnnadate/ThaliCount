@@ -1,20 +1,25 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
-  FlatList,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 
-import { AppIcon } from '@/components/AppIcon';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateViews';
-import { Colors, MIN_TOUCH_TARGET, Radius, Spacing, Typography } from '@/constants/theme';
+import {
+  CapsuleBarChart,
+  Card,
+  CardHairline,
+  PillButton,
+  Toast,
+  type CapsuleBarDatum,
+} from '@/components/ui';
+import { Colors, Fonts, MIN_TOUCH_TARGET, Radius, Spacing, Typography } from '@/constants/theme';
 import {
   formatShortDate,
   getDeviceKolkataDateString,
@@ -22,6 +27,7 @@ import {
   getRecentDates,
   getRelativeDayTag,
   getWeekdayLong,
+  getWeekdayShort,
 } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 import type { DayActual } from '@/lib/types';
@@ -41,11 +47,13 @@ interface RowSaveState {
 
 export default function RecordsScreen() {
   const [rows, setRows] = useState<RecordRow[]>([]);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saveStates, setSaveStates] = useState<Record<string, RowSaveState>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
 
   const loadRecords = useCallback(
     async (isRefresh = false) => {
@@ -70,6 +78,7 @@ export default function RecordsScreen() {
           anchorDate = openDates[0];
         }
 
+        // Keeping the user's custom 3-day range (do not change queries).
         const dates = getRecentDates(anchorDate, 3);
         const oldest = dates[dates.length - 1];
         const newest = dates[0];
@@ -113,9 +122,12 @@ export default function RecordsScreen() {
         }));
 
         setRows(nextRows);
+        setSelectedDate((prev) => {
+          if (prev && nextRows.some((r) => r.date === prev)) return prev;
+          return nextRows[0]?.date ?? null;
+        });
         setDrafts((prev) => {
           const merged = { ...nextDrafts };
-          // Keep user's in-progress edits on refresh if they differ? No, server values on explicit refresh.
           if (!isRefresh) {
             for (const [k, v] of Object.entries(prev)) {
               if (v !== '' && !(k in merged)) {
@@ -140,27 +152,23 @@ export default function RecordsScreen() {
   const handleSave = async (mealDate: string) => {
     const raw = (drafts[mealDate] ?? '').trim();
     if (!/^\d+$/.test(raw)) {
+      const msg = 'Enter a whole number (0 or higher).';
       setSaveStates((prev) => ({
         ...prev,
-        [mealDate]: {
-          isSaving: false,
-          saved: false,
-          error: 'Enter a whole number (0 or higher).',
-        },
+        [mealDate]: { isSaving: false, saved: false, error: msg },
       }));
+      setToast({ message: msg, tone: 'error' });
       return;
     }
 
     const servedCount = Number(raw);
     if (!Number.isSafeInteger(servedCount) || servedCount < 0) {
+      const msg = 'Served count must be 0 or higher.';
       setSaveStates((prev) => ({
         ...prev,
-        [mealDate]: {
-          isSaving: false,
-          saved: false,
-          error: 'Served count must be 0 or higher.',
-        },
+        [mealDate]: { isSaving: false, saved: false, error: msg },
       }));
+      setToast({ message: msg, tone: 'error' });
       return;
     }
 
@@ -184,6 +192,7 @@ export default function RecordsScreen() {
         ...prev,
         [mealDate]: { isSaving: false, saved: false, error: saveError.message },
       }));
+      setToast({ message: saveError.message, tone: 'error' });
       return;
     }
 
@@ -192,11 +201,29 @@ export default function RecordsScreen() {
         row.date === mealDate ? { ...row, served: servedCount } : row
       )
     );
+    setSelectedDate(mealDate);
     setSaveStates((prev) => ({
       ...prev,
       [mealDate]: { isSaving: false, saved: true, error: null },
     }));
+    setToast({
+      message: `Saved ${servedCount} served for ${formatShortDate(mealDate)}`,
+      tone: 'success',
+    });
   };
+
+  // Order chart chronologically (oldest -> newest)
+  const chartData: CapsuleBarDatum[] = useMemo(
+    () =>
+      [...rows].reverse().map((r) => ({
+        key: r.date,
+        label: getWeekdayShort(r.date),
+        subLabel: formatShortDate(r.date),
+        booked: r.booked,
+        served: r.served,
+      })),
+    [rows]
+  );
 
   if (loading && rows.length === 0) {
     return <LoadingView label="Loading last 3 days..." />;
@@ -206,197 +233,204 @@ export default function RecordsScreen() {
     return <ErrorView message={error} onRetry={() => void loadRecords(false)} />;
   }
 
-  return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <FlatList
-        style={styles.container}
-        contentContainerStyle={rows.length === 0 ? styles.emptyContainer : styles.listContent}
-        keyboardShouldPersistTaps="handled"
-        data={rows}
-        keyExtractor={(item) => item.date}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void loadRecords(true)}
-            colors={[Colors.primary]}
-            tintColor={Colors.primary}
-          />
-        }
-        ListHeaderComponent={
-          <Text style={styles.subtitle}>
-            Last 3 days: booked vs plates actually served.
-          </Text>
-        }
-        ListEmptyComponent={
-          <EmptyView
-            icon="fact_check"
-            title="No records yet"
-            message="Pull to refresh to load the last 3 days."
-            onRetry={() => void loadRecords(true)}
-          />
-        }
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
-        renderItem={({ item }) => {
-          const draft = drafts[item.date] ?? '';
-          const state = saveStates[item.date];
-          const relativeTag = getRelativeDayTag(item.date);
-          const diff = item.served !== null ? item.served - item.booked : null;
-
-          return (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <View style={styles.dateCol}>
-                  <View style={styles.titleRow}>
-                    <Text style={styles.weekday}>{getWeekdayLong(item.date)}</Text>
-                    {relativeTag ? (
-                      <Text style={styles.relativeTag}>· {relativeTag}</Text>
-                    ) : null}
-                  </View>
-                  <Text style={styles.dateText}>{formatShortDate(item.date)}</Text>
-                </View>
-
-                {diff !== null ? <DifferenceBadge diff={diff} /> : null}
-              </View>
-
-              <View style={styles.statsRow}>
-                <View style={styles.statBox}>
-                  <Text style={styles.statLabel}>Booked</Text>
-                  <Text style={styles.statValue}>{item.booked}</Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statLabel}>Served</Text>
-                  <Text style={styles.statValue}>
-                    {item.served !== null ? item.served : '—'}
-                  </Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statLabel}>Difference</Text>
-                  <Text style={styles.statValue}>
-                    {diff === null ? '—' : diff > 0 ? `+${diff}` : String(diff)}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.inputRow}>
-                <TextInput
-                  value={draft}
-                  onChangeText={(text) => {
-                    const digits = text.replace(/[^0-9]/g, '');
-                    setDrafts((prev) => ({ ...prev, [item.date]: digits }));
-                    if (state?.saved || state?.error) {
-                      setSaveStates((prev) => ({
-                        ...prev,
-                        [item.date]: { isSaving: false, saved: false, error: null },
-                      }));
-                    }
-                  }}
-                  placeholder="Plates served"
-                  placeholderTextColor={Colors.secondary}
-                  keyboardType="number-pad"
-                  returnKeyType="done"
-                  editable={!state?.isSaving}
-                  onSubmitEditing={() => void handleSave(item.date)}
-                  style={styles.input}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={state?.isSaving}
-                  onPress={() => void handleSave(item.date)}
-                  style={({ pressed }) => [
-                    styles.saveButton,
-                    pressed && styles.savePressed,
-                    state?.isSaving && styles.disabled,
-                  ]}>
-                  {state?.isSaving ? (
-                    <ActivityIndicator color={Colors.white} />
-                  ) : (
-                    <Text style={styles.saveButtonText}>Save</Text>
-                  )}
-                </Pressable>
-              </View>
-
-              {state?.saved ? (
-                <View style={styles.feedbackRow}>
-                  <AppIcon name="check" size={16} color={Colors.primary} />
-                  <Text style={styles.savedText}>Saved</Text>
-                </View>
-              ) : state?.error ? (
-                <View style={styles.feedbackRow}>
-                  <AppIcon name="error_outline" size={16} color={Colors.notComing} />
-                  <Text style={styles.errorText}>{state.error}</Text>
-                </View>
-              ) : null}
-            </View>
-          );
-        }}
+  if (rows.length === 0) {
+    return (
+      <EmptyView
+        icon="fact_check"
+        title="No records yet"
+        message="Pull to refresh to load the last 3 days."
+        onRetry={() => void loadRecords(true)}
       />
-    </KeyboardAvoidingView>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView
+          style={styles.container}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void loadRecords(true)}
+              colors={[Colors.ink]}
+              tintColor={Colors.ink}
+            />
+          }>
+          <Text style={styles.caption}>Last 3 days · tap a day bar to inspect.</Text>
+
+          <Card delayIndex={0} style={styles.chartCard}>
+            <Text style={styles.chartTitle}>Booked vs served</Text>
+            <CapsuleBarChart
+              data={chartData}
+              selectedKey={selectedDate}
+              onSelect={setSelectedDate}
+            />
+          </Card>
+
+          {rows.map((item, idx) => {
+            const draft = drafts[item.date] ?? '';
+            const state = saveStates[item.date];
+            const relativeTag = getRelativeDayTag(item.date);
+            const diff = item.served !== null ? item.served - item.booked : null;
+            const isHighlighted = item.date === selectedDate;
+
+            return (
+              <Card
+                key={item.date}
+                delayIndex={idx + 1}
+                style={[styles.dayCard, isHighlighted && styles.dayCardActive]}>
+                <View style={styles.cardHeader}>
+                  <View style={styles.dateCol}>
+                    <View style={styles.titleRow}>
+                      <Text style={styles.weekday}>{getWeekdayLong(item.date)}</Text>
+                      {relativeTag ? (
+                        <View style={styles.relChip}>
+                          <Text style={styles.relChipText}>{relativeTag}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text style={styles.dateText}>{formatShortDate(item.date)}</Text>
+                  </View>
+
+                  {diff !== null ? <DifferencePill diff={diff} /> : null}
+                </View>
+
+                <View style={styles.statsStrip}>
+                  <View style={styles.statCell}>
+                    <Text style={styles.statLabel}>Booked</Text>
+                    <Text style={styles.statValue}>{item.booked}</Text>
+                  </View>
+                  <View style={styles.statDivider} />
+                  <View style={styles.statCell}>
+                    <Text style={styles.statLabel}>Served</Text>
+                    <Text style={styles.statValue}>
+                      {item.served !== null ? item.served : '—'}
+                    </Text>
+                  </View>
+                  <View style={styles.statDivider} />
+                  <View style={styles.statCell}>
+                    <Text style={styles.statLabel}>Diff</Text>
+                    <Text style={styles.statValue}>
+                      {diff === null ? '—' : diff > 0 ? `+${diff}` : String(diff)}
+                    </Text>
+                  </View>
+                </View>
+
+                <CardHairline />
+
+                <View style={styles.inputRow}>
+                  <TextInput
+                    value={draft}
+                    onFocus={() => setSelectedDate(item.date)}
+                    onChangeText={(text) => {
+                      const digits = text.replace(/[^0-9]/g, '');
+                      setDrafts((prev) => ({ ...prev, [item.date]: digits }));
+                      if (state?.saved || state?.error) {
+                        setSaveStates((prev) => ({
+                          ...prev,
+                          [item.date]: { isSaving: false, saved: false, error: null },
+                        }));
+                      }
+                    }}
+                    placeholder="Plates served"
+                    placeholderTextColor={Colors.faint}
+                    keyboardType="number-pad"
+                    returnKeyType="done"
+                    editable={!state?.isSaving}
+                    onSubmitEditing={() => void handleSave(item.date)}
+                    style={styles.input}
+                  />
+                  <PillButton
+                    label="Save"
+                    variant="ink"
+                    loading={state?.isSaving}
+                    onPress={() => void handleSave(item.date)}
+                    style={styles.saveBtn}
+                  />
+                </View>
+
+                {state?.error ? (
+                  <Text style={styles.errorText}>{state.error}</Text>
+                ) : null}
+              </Card>
+            );
+          })}
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <Toast
+        message={toast?.message ?? null}
+        tone={toast?.tone ?? 'success'}
+        onHide={() => setToast(null)}
+      />
+    </View>
   );
 }
 
-function DifferenceBadge({ diff }: { diff: number }) {
-  if (diff === 0) {
-    return (
-      <View style={[styles.diffBadge, { backgroundColor: Colors.primaryLight }]}>
-        <AppIcon name="check_circle" size={14} color={Colors.primary} />
-        <Text style={[styles.diffText, { color: Colors.primary }]}>Exact</Text>
-      </View>
-    );
-  }
-  if (diff > 0) {
-    return (
-      <View style={[styles.diffBadge, { backgroundColor: Colors.noReplyLight }]}>
-        <AppIcon name="warning" size={14} color={Colors.noReply} />
-        <Text style={[styles.diffText, { color: Colors.noReply }]}>+{diff} extra</Text>
-      </View>
-    );
-  }
+function DifferencePill({ diff }: { diff: number }) {
+  const isExact = diff === 0;
+  const isExtra = diff > 0;
+  const bg = isExact
+    ? Colors.comingBg
+    : isExtra
+      ? Colors.noReplyBg
+      : Colors.notComingBg;
+  const fg = isExact
+    ? Colors.coming
+    : isExtra
+      ? Colors.noReply
+      : Colors.notComing;
+  const label = isExact ? 'Exact' : isExtra ? `+${diff} extra` : `${Math.abs(diff)} less`;
+
   return (
-    <View style={[styles.diffBadge, { backgroundColor: Colors.notComingLight }]}>
-      <AppIcon name="info" size={14} color={Colors.notComing} />
-      <Text style={[styles.diffText, { color: Colors.notComing }]}>
-        {Math.abs(diff)} less
-      </Text>
+    <View style={[styles.diffPill, { backgroundColor: bg }]}>
+      <View style={[styles.diffDot, { backgroundColor: fg }]} />
+      <Text style={[styles.diffText, { color: fg }]}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
   flex: {
     flex: 1,
   },
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
-  listContent: {
+  content: {
     padding: Spacing.md,
-    paddingBottom: Spacing.xl,
+    gap: Spacing.gap,
+    paddingBottom: Spacing.xl + 40,
   },
-  emptyContainer: {
-    flexGrow: 1,
+  caption: {
+    ...Typography.label,
   },
-  subtitle: {
-    ...Typography.caption,
-    marginBottom: Spacing.sm + 4,
+  chartCard: {
+    gap: Spacing.gap,
   },
-  separator: {
-    height: Spacing.sm + 4,
+  chartTitle: {
+    ...Typography.cardTitle,
   },
-  card: {
-    backgroundColor: Colors.card,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: Spacing.sm + 4,
+  dayCard: {
+    gap: 14,
+  },
+  dayCardActive: {
+    borderColor: Colors.ink,
   },
   cardHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-start',
+    justifyContent: 'space-between',
     gap: Spacing.sm,
   },
   dateCol: {
@@ -406,101 +440,98 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs + 2,
+    gap: 8,
+    flexWrap: 'wrap',
   },
   weekday: {
     ...Typography.day,
   },
-  relativeTag: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: Colors.secondary,
+  relChip: {
+    backgroundColor: Colors.well,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.pill,
+  },
+  relChipText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 11,
+    color: Colors.muted,
   },
   dateText: {
-    ...Typography.caption,
+    fontFamily: Fonts.medium,
+    fontSize: 13,
+    color: Colors.faint,
   },
-  diffBadge: {
+  diffPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.xs,
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+  },
+  diffDot: {
+    width: 7,
+    height: 7,
     borderRadius: Radius.pill,
   },
   diffText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: Fonts.bold,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
-  statsRow: {
+  statsStrip: {
     flexDirection: 'row',
-    gap: Spacing.sm,
+    alignItems: 'center',
+    backgroundColor: Colors.well,
+    borderRadius: Radius.inner,
+    paddingVertical: 12,
   },
-  statBox: {
+  statCell: {
     flex: 1,
-    backgroundColor: Colors.background,
-    borderRadius: Radius.md,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.sm + 2,
+    alignItems: 'center',
     gap: 2,
   },
+  statDivider: {
+    width: 1,
+    height: 26,
+    backgroundColor: Colors.hairline,
+  },
   statLabel: {
-    fontSize: 13,
-    color: Colors.secondary,
+    fontFamily: Fonts.medium,
+    fontSize: 12,
+    color: Colors.faint,
   },
   statValue: {
+    fontFamily: Fonts.bold,
     fontSize: 20,
-    fontWeight: '700',
-    color: Colors.text,
+    color: Colors.ink,
+    fontVariant: ['tabular-nums'],
   },
   inputRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
+    alignItems: 'center',
   },
   input: {
     flex: 1,
     minHeight: MIN_TOUCH_TARGET,
-    backgroundColor: Colors.background,
+    backgroundColor: Colors.well,
     borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.md,
-    fontSize: 16,
-    color: Colors.text,
+    borderColor: Colors.hairline,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 18,
+    fontFamily: Fonts.semiBold,
+    fontSize: 15,
+    color: Colors.ink,
+    fontVariant: ['tabular-nums'],
   },
-  saveButton: {
+  saveBtn: {
     minWidth: 96,
-    minHeight: MIN_TOUCH_TARGET,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.md,
-  },
-  savePressed: {
-    backgroundColor: Colors.primaryPressed,
-  },
-  disabled: {
-    opacity: 0.7,
-  },
-  saveButtonText: {
-    color: Colors.white,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  feedbackRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs + 2,
-  },
-  savedText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.primary,
   },
   errorText: {
-    flex: 1,
-    fontSize: 14,
+    fontFamily: Fonts.semiBold,
+    fontSize: 12.5,
     color: Colors.notComing,
-    fontWeight: '500',
   },
 });

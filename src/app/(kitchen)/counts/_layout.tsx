@@ -1,14 +1,14 @@
 import { Stack } from 'expo-router';
 
-import { Colors } from '@/constants/theme';
+import { Colors, Fonts } from '@/constants/theme';
 
 export default function CountsStackLayout() {
   return (
     <Stack
       screenOptions={{
         headerStyle: { backgroundColor: Colors.background },
-        headerTintColor: Colors.text,
-        headerTitleStyle: { fontSize: 24, fontWeight: '700', color: Colors.text },
+        headerTintColor: Colors.ink,
+        headerTitleStyle: { fontFamily: Fonts.bold, fontSize: 28, color: Colors.ink },
         headerShadowVisible: false,
         contentStyle: { backgroundColor: Colors.background },
       }}>
@@ -16,8 +16,8 @@ export default function CountsStackLayout() {
       <Stack.Screen
         name="[date]"
         options={{
-          title: 'Day details',
-          headerTitleStyle: { fontSize: 20, fontWeight: '700', color: Colors.text },
+          title: 'Responses',
+          headerTitleStyle: { fontFamily: Fonts.bold, fontSize: 20, color: Colors.ink },
         }}
       />
     </Stack>
