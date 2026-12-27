@@ -59,21 +59,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: 6,
+    gap: Spacing.xs + 2,
   },
   pill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: Spacing.sm + 4,
+    paddingVertical: Spacing.xs,
     borderRadius: Radius.pill,
   },
   dot: {
-    width: 7,
-    height: 7,
+    width: 8,
+    height: 8,
     borderRadius: Radius.pill,
   },
   label: {
     fontFamily: Fonts.semiBold,
-    fontSize: 12.5,
+    fontSize: 13,
     lineHeight: 16,
   },
 });

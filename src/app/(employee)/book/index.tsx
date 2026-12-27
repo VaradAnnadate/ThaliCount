@@ -353,42 +353,41 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.gap,
-    paddingBottom: Spacing.xl + 40,
+    gap: Spacing.md,
+    paddingBottom: Spacing.xl,
   },
   greetingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.sm,
-    marginBottom: 4,
+    marginBottom: Spacing.xs,
   },
   greetingTextWrap: {
     flex: 1,
-    gap: 2,
+    gap: Spacing.xs,
   },
   greeting: {
     fontFamily: Fonts.bold,
-    fontSize: 18,
+    fontSize: 20,
+    lineHeight: 24,
     color: Colors.ink,
     letterSpacing: -0.3,
   },
   greetingSub: {
-    fontFamily: Fonts.medium,
-    fontSize: 13,
-    color: Colors.faint,
+    ...Typography.label,
   },
   dateChip: {
     backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.rim,
     borderRadius: Radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
   },
   dateChipText: {
     fontFamily: Fonts.semiBold,
-    fontSize: 12.5,
+    fontSize: 13,
     color: Colors.ink,
   },
   errorCard: {
@@ -396,7 +395,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(177, 65, 42, 0.2)',
   },
   dayCard: {
-    gap: 14,
+    gap: Spacing.md,
   },
   cardHeader: {
     flexDirection: 'row',

@@ -79,7 +79,8 @@ export function StatTile({
 
 const styles = StyleSheet.create({
   heroCard: {
-    paddingVertical: Spacing.cardPad + 2,
+    paddingVertical: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
   },
   header: {
     flexDirection: 'row',
@@ -90,7 +91,7 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: Spacing.sm,
     flexShrink: 1,
   },
   dot: {
@@ -99,15 +100,15 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   number: {
-    marginTop: 10,
+    marginTop: Spacing.sm,
   },
   subtitle: {
     fontFamily: Fonts.medium,
-    fontSize: 12.5,
+    fontSize: 13,
     lineHeight: 16,
-    marginTop: 6,
+    marginTop: Spacing.xs,
   },
   footer: {
-    marginTop: 14,
+    marginTop: Spacing.md,
   },
 });

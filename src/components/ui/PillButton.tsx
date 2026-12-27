@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   base: {
     minHeight: MIN_TOUCH_TARGET,
     borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.cardPad,
+    paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

@@ -184,26 +184,27 @@ export default function CountsScreen() {
         />
       ) : null}
 
-      <View style={styles.metaRow}>
-        <Text style={styles.dayHeading}>
-          {getWeekdayLong(date)}, {formatShortDate(date)}
-        </Text>
-        <View style={[styles.statusChip, isFinal ? styles.finalChip : styles.openChip]}>
-          <View
-            style={[
-              styles.chipDot,
-              { backgroundColor: isFinal ? Colors.ink : Colors.coming },
-            ]}
-          />
-          <Text style={styles.statusChipText}>
-            {isFinal ? 'Final' : 'Open'}
+      <View style={styles.sectionHeader}>
+        <View style={styles.metaRow}>
+          <Text style={styles.dayHeading}>
+            {getWeekdayLong(date)}, {formatShortDate(date)}
           </Text>
+          <View style={[styles.statusChip, isFinal ? styles.finalChip : styles.openChip]}>
+            <View
+              style={[
+                styles.chipDot,
+                { backgroundColor: isFinal ? Colors.ink : Colors.coming },
+              ]}
+            />
+            <Text style={styles.statusChipText}>
+              {isFinal ? 'Final' : 'Open'}
+            </Text>
+          </View>
         </View>
+        <Text style={styles.lockHint}>
+          {isFinal ? 'Locked today at 7:00 AM IST' : formatLockLabel(date)}
+        </Text>
       </View>
-
-      <Text style={styles.lockHint}>
-        {isFinal ? 'Locked today at 7:00 AM IST' : formatLockLabel(date)}
-      </Text>
 
       {error ? (
         <Card style={styles.errorCard}>
@@ -254,6 +255,8 @@ export default function CountsScreen() {
         />
       </View>
 
+      <Text style={styles.sectionEyebrow}>Response overview</Text>
+
       {/* Semi-circle tick gauge on ink card */}
       <Card variant="ink" delayIndex={3} style={styles.chartCard}>
         <View style={styles.chartHeader}>
@@ -289,15 +292,18 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.gap,
-    paddingBottom: Spacing.xl,
+    gap: Spacing.md,
+    paddingBottom: Spacing.lg,
+  },
+  sectionHeader: {
+    gap: Spacing.xs,
+    marginTop: Spacing.sm,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.sm,
-    marginTop: 2,
   },
   dayHeading: {
     ...Typography.day,
@@ -306,9 +312,9 @@ const styles = StyleSheet.create({
   statusChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: Spacing.xs + 2,
+    paddingHorizontal: Spacing.sm + 4,
+    paddingVertical: Spacing.xs,
     borderRadius: Radius.pill,
   },
   finalChip: {
@@ -320,19 +326,22 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.comingBg,
   },
   chipDot: {
-    width: 7,
-    height: 7,
+    width: 8,
+    height: 8,
     borderRadius: Radius.pill,
   },
   statusChipText: {
     fontFamily: Fonts.bold,
-    fontSize: 12.5,
+    fontSize: 12,
     color: Colors.ink,
   },
   lockHint: {
     ...Typography.label,
-    marginTop: -6,
-    marginBottom: 2,
+  },
+  sectionEyebrow: {
+    ...Typography.sectionLabel,
+    marginTop: Spacing.sm,
+    marginLeft: Spacing.xs,
   },
   errorCard: {
     backgroundColor: Colors.notComingBg,
@@ -340,15 +349,16 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontFamily: Fonts.semiBold,
-    fontSize: 13.5,
+    fontSize: 13,
     color: Colors.notComing,
   },
   tileRow: {
     flexDirection: 'row',
-    gap: Spacing.gap,
+    gap: Spacing.md,
   },
   halfTile: {
     flex: 1,
+    padding: Spacing.md,
   },
   chartCard: {
     gap: Spacing.md,
@@ -367,13 +377,13 @@ const styles = StyleSheet.create({
   },
   chartMeta: {
     fontFamily: Fonts.semiBold,
-    fontSize: 12.5,
+    fontSize: 13,
     color: Colors.faint,
     fontVariant: ['tabular-nums'],
   },
   chartMetaInk: {
     fontFamily: Fonts.bold,
-    fontSize: 13.5,
+    fontSize: 14,
     color: Colors.onInkMuted,
     fontVariant: ['tabular-nums'],
   },

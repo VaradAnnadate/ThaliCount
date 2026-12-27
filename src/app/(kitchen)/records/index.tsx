@@ -262,7 +262,7 @@ export default function RecordsScreen() {
               tintColor={Colors.ink}
             />
           }>
-          <Text style={styles.caption}>Last 3 days · tap a day bar to inspect.</Text>
+          <Text style={styles.sectionEyebrow}>Overview</Text>
 
           <Card delayIndex={0} style={styles.chartCard}>
             <Text style={styles.chartTitle}>Booked vs served</Text>
@@ -272,6 +272,8 @@ export default function RecordsScreen() {
               onSelect={setSelectedDate}
             />
           </Card>
+
+          <Text style={styles.sectionEyebrow}>Daily log · last 3 days</Text>
 
           {rows.map((item, idx) => {
             const draft = drafts[item.date] ?? '';
@@ -409,20 +411,22 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.gap,
-    paddingBottom: Spacing.xl + 40,
+    gap: Spacing.md,
+    paddingBottom: Spacing.xl,
   },
-  caption: {
-    ...Typography.label,
+  sectionEyebrow: {
+    ...Typography.sectionLabel,
+    marginTop: Spacing.sm,
+    marginLeft: Spacing.xs,
   },
   chartCard: {
-    gap: Spacing.gap,
+    gap: Spacing.md,
   },
   chartTitle: {
     ...Typography.cardTitle,
   },
   dayCard: {
-    gap: 14,
+    gap: Spacing.md,
   },
   dayCardActive: {
     borderColor: Colors.ink,

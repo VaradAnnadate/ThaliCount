@@ -59,7 +59,7 @@ export function Toast({
 
   const isError = tone === 'error';
 
-  const bottomOffset = Platform.OS === 'ios' ? Math.max(insets.bottom, 16) + 74 : 18;
+  const bottomOffset = Platform.OS === 'ios' ? Math.max(insets.bottom, 16) + 8 : 16;
 
   return (
     <View pointerEvents="none" style={[styles.overlay, { bottom: bottomOffset }]}>

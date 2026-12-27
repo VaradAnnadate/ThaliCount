@@ -9,8 +9,8 @@ export const Colors = {
   rim: '#FFFFFF',
   ink: '#121212',
   onInk: '#F6F6F4',
-  onInkMuted: 'rgba(246, 246, 244, 0.68)',
-  onInkHairline: 'rgba(246, 246, 244, 0.14)',
+  onInkMuted: 'rgba(246, 246, 244, 0.72)',
+  onInkHairline: 'rgba(246, 246, 244, 0.16)',
   onInkWell: 'rgba(246, 246, 244, 0.12)',
 
   // Text hierarchy
@@ -46,88 +46,104 @@ export const Fonts = {
   bold: 'Urbanist_700Bold',
 } as const;
 
+/**
+ * Strict 8-point spatial grid.
+ * `xs` (4) is reserved strictly for tight optical micro-gaps inside badges/pairs.
+ */
 export const Spacing = {
   xs: 4,
   sm: 8,
-  gap: 12,
   md: 16,
-  cardPad: 20,
+  gap: 16,
+  cardPad: 16,
   lg: 24,
   xl: 32,
+  xxl: 40,
 } as const;
 
 export const Radius = {
-  sm: 10,
-  inner: 14,
-  card: 22,
+  sm: 8,
+  inner: 16,
+  card: 24,
   pill: 999,
 } as const;
 
 export const Typography = {
+  // Primary hierarchy
   screenTitle: {
     fontFamily: Fonts.bold,
     fontSize: 28,
-    lineHeight: 34,
+    lineHeight: 32,
     letterSpacing: -0.6,
-    color: Colors.ink,
-  },
-  cardTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: 15,
-    lineHeight: 20,
-    letterSpacing: -0.2,
-    color: Colors.ink,
-  },
-  day: {
-    fontFamily: Fonts.bold,
-    fontSize: 20,
-    lineHeight: 26,
-    letterSpacing: -0.4,
-    color: Colors.ink,
-  },
-  bigNumber: {
-    fontFamily: Fonts.bold,
-    fontSize: 40,
-    lineHeight: 44,
-    letterSpacing: -1.4,
-    fontVariant: ['tabular-nums'] as ('tabular-nums')[],
     color: Colors.ink,
   },
   heroNumber: {
     fontFamily: Fonts.bold,
     fontSize: 64,
-    lineHeight: 68,
+    lineHeight: 72,
     letterSpacing: -2.4,
     fontVariant: ['tabular-nums'] as ('tabular-nums')[],
     color: Colors.onInk,
   },
+  bigNumber: {
+    fontFamily: Fonts.bold,
+    fontSize: 40,
+    lineHeight: 48,
+    letterSpacing: -1.4,
+    fontVariant: ['tabular-nums'] as ('tabular-nums')[],
+    color: Colors.ink,
+  },
+  day: {
+    fontFamily: Fonts.bold,
+    fontSize: 22,
+    lineHeight: 28,
+    letterSpacing: -0.4,
+    color: Colors.ink,
+  },
+  // Secondary hierarchy
+  sectionLabel: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase' as const,
+    color: Colors.faint,
+  },
+  cardTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 16,
+    lineHeight: 24,
+    letterSpacing: -0.2,
+    color: Colors.ink,
+  },
   body: {
     fontFamily: Fonts.medium,
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: 16,
+    lineHeight: 24,
     color: Colors.ink,
   },
   bodySemi: {
     fontFamily: Fonts.semiBold,
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: 16,
+    lineHeight: 24,
     color: Colors.ink,
   },
+  // Tertiary hierarchy
   label: {
     fontFamily: Fonts.medium,
-    fontSize: 12.5,
+    fontSize: 13,
     lineHeight: 16,
     color: Colors.faint,
   },
   labelSemi: {
     fontFamily: Fonts.semiBold,
-    fontSize: 12.5,
+    fontSize: 13,
     lineHeight: 16,
     color: Colors.muted,
   },
 } as const;
 
-export const MIN_TOUCH_TARGET = 48;
+export const MIN_TOUCH_TARGET = 48; // 6 × 8pt
 
 export const Shadows = {
   card: Platform.select({
@@ -137,21 +153,21 @@ export const Shadows = {
     },
     default: {
       shadowColor: '#000000',
-      shadowOffset: { width: 0, height: 10 },
+      shadowOffset: { width: 0, height: 8 },
       shadowOpacity: 0.06,
-      shadowRadius: 20,
+      shadowRadius: 16,
     },
   }),
   floating: Platform.select({
     android: {
-      elevation: 10,
+      elevation: 8,
       shadowColor: '#000000',
     },
     default: {
       shadowColor: '#000000',
-      shadowOffset: { width: 0, height: 14 },
+      shadowOffset: { width: 0, height: 12 },
       shadowOpacity: 0.24,
-      shadowRadius: 26,
+      shadowRadius: 24,
     },
   }),
 };

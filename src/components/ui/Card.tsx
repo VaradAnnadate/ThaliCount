@@ -99,6 +99,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.10)',
   },
   padded: {
-    padding: Spacing.cardPad,
+    padding: Spacing.lg,
   },
 });

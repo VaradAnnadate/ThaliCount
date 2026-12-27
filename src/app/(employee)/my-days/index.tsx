@@ -122,7 +122,7 @@ export default function MyDaysScreen() {
           tintColor={Colors.ink}
         />
       }>
-      <Text style={styles.caption}>Last 30 choices, newest first.</Text>
+      <Text style={styles.sectionEyebrow}>History · last 30 choices</Text>
 
       <SegmentedControl
         items={segments}
@@ -178,24 +178,26 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.gap,
-    paddingBottom: Spacing.xl,
+    gap: Spacing.md,
+    paddingBottom: Spacing.lg,
   },
-  caption: {
-    ...Typography.label,
+  sectionEyebrow: {
+    ...Typography.sectionLabel,
+    marginLeft: Spacing.xs,
   },
   listCard: {
-    paddingVertical: 4,
+    paddingVertical: Spacing.sm,
   },
   dividerInset: {
-    paddingHorizontal: Spacing.cardPad,
+    paddingHorizontal: Spacing.md,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.cardPad,
-    paddingVertical: 15,
+    paddingHorizontal: Spacing.md,
+    minHeight: 64,
+    paddingVertical: Spacing.sm + 4,
     gap: Spacing.sm,
   },
   dateCol: {

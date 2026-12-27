@@ -126,13 +126,13 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.gap,
-    paddingBottom: Spacing.xl,
+    gap: Spacing.md,
+    paddingBottom: Spacing.lg,
   },
   heroCard: {
     alignItems: 'center',
-    paddingVertical: Spacing.lg + 4,
-    gap: 6,
+    paddingVertical: Spacing.xl,
+    gap: Spacing.sm,
   },
   avatar: {
     width: 72,
