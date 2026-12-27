@@ -1,56 +1,91 @@
-# Welcome to your Expo app 👋
+# ThaliCount
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+ThaliCount is an Android-only MVP built with **Expo SDK 58**, **TypeScript**, **Expo Router**, and **Supabase**. Company staff mark whether they will eat so the kitchen cooks the right amount.
 
-## Get started
+## Booking rules (India time / IST)
 
-1. Install dependencies
+- Before **7:00 AM IST**, staff can edit **today** and **tomorrow**.
+- From **7:00 AM IST**, staff can edit **tomorrow** and the **day after**.
+- Editable dates come from the database RPC `public.open_dates()`, never from the phone clock.
+- Row Level Security enforces the 7:00 AM IST lock on every insert and update.
+- No booking row means **No reply** and is **not** counted as coming.
 
-   ```bash
-   npm install
-   ```
+## 1. Set up Supabase
 
-2. Start the app
+1. Create a new project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor** in the Supabase dashboard.
+3. Copy the entire contents of [`supabase/schema.sql`](./supabase/schema.sql) and run it.
+   - This creates the `user_role` enum, `profiles`, `bookings`, and `day_actuals` tables, triggers, `open_dates()`, `is_kitchen()`, `day_summary(p_date)`, and all Row Level Security policies.
 
-   ```bash
-   npx expo start
-   ```
+## 2. Enable self sign-up
 
-In the output, you'll find options to open the app in a
+1. Go to **Authentication → Providers → Email** (or **Authentication → Sign In / Providers** settings in the dashboard).
+2. Turn **on** **"Allow new users to sign up"** so staff can create their own accounts in the app.
+3. Optional: turn **off** **"Confirm email"** if you want new users signed in immediately without clicking a confirmation email.
+4. All self-registered accounts automatically start with the `employee` role via the `handle_new_user` database trigger.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## 3. Add users (optional, admin)
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+You can still create accounts manually under **Authentication → Users → Add user → Create new user** (with **Auto Confirm User** on).
 
-## Get a fresh project
+## 4. Set the kitchen role and fix names
 
-When you're ready, run:
+1. Go to **Table Editor → `profiles`**.
+2. For each kitchen staff account, change `role` from `employee` to `kitchen`.
+3. Update `full_name` for any user who needs a proper display name.
 
-```bash
-npm run reset-project
+Or run SQL in the SQL Editor:
+
+```sql
+update public.profiles
+set role = 'kitchen', full_name = 'Kitchen Team'
+where id = 'USER_UUID_HERE';
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## 5. Configure environment variables
 
-### Other setup steps
+Copy `.env.example` to `.env` inside `thalicount/`:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+cp .env.example .env
+```
 
-## Learn more
+Fill in your project values from **Supabase → Project Settings → API**:
 
-To learn more about developing your project with Expo, look at the following resources:
+```env
+EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_KEY_HERE
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+- **Never** use a `service_role` or secret key in the mobile app.
+- `.env` is listed in `.gitignore` and must stay out of git.
 
-## Join the community
+## 6. Run the app in Expo Go (Android)
 
-Join our community of developers creating universal apps.
+```bash
+cd thalicount
+npm install
+npx expo start
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Scan the QR code with **Expo Go** on an Android phone (SDK 58 compatible). Restart the dev server (`npx expo start -c`) after changing `.env`.
+
+## Checks
+
+```bash
+npx tsc --noEmit
+npx expo-doctor
+npx expo lint
+```
+
+## Project structure
+
+- `supabase/schema.sql` — exact database schema and RLS policies
+- `src/app/_layout.tsx` — root native `Stack` with `Stack.Protected` guards by session and role
+- `src/app/index.tsx` — redirects based on session and role
+- `src/app/login.tsx` — email and password sign-in and account creation (new users default to `employee`)
+- `src/app/(employee)/` — native tabs (`book/`, `my-days/`, `profile/`)
+- `src/app/(kitchen)/` — native tabs (`counts/` with `index` and `[date]`, `records/`, `account/`)
+- `src/lib/supabase.ts` — Supabase client using `expo-sqlite/localStorage/install` and `AppState` token refresh
+- `src/lib/dates.ts` — timezone-safe `YYYY-MM-DD` date utilities
+- `src/constants/theme.ts` — ThaliCount light theme tokens

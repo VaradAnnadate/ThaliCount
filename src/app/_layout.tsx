@@ -1,18 +1,58 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Stack } from 'expo-router';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { LoadingView } from '@/components/StateViews';
+import { Colors } from '@/constants/theme';
+import { AuthProvider, useAuth } from '@/context/auth';
 
-SplashScreen.preventAutoHideAsync();
+function RootNavigator() {
+  const { session, profile, role, isLoading } = useAuth();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  if (isLoading) {
+    return <LoadingView label="Loading ThaliCount..." />;
+  }
+
+  const isSignedIn = Boolean(session && profile);
+  const isEmployee = isSignedIn && role === 'employee';
+  const isKitchen = isSignedIn && role === 'kitchen';
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: Colors.background },
+      }}>
+      <Stack.Screen name="index" />
+
+      <Stack.Protected
+        guard={!isSignedIn}
+        redirectTo={isKitchen ? '(kitchen)' : '(employee)'}>
+        <Stack.Screen name="login" />
+      </Stack.Protected>
+
+      <Stack.Protected
+        guard={isEmployee}
+        redirectTo={isKitchen ? '(kitchen)' : 'login'}>
+        <Stack.Screen name="(employee)" />
+      </Stack.Protected>
+
+      <Stack.Protected
+        guard={isKitchen}
+        redirectTo={isEmployee ? '(employee)' : 'login'}>
+        <Stack.Screen name="(kitchen)" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <AuthProvider>
+        <StatusBar style="dark" />
+        <RootNavigator />
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }
